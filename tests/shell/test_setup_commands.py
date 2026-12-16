@@ -294,15 +294,13 @@ def test_setup_profiles_a_differing_profile_is_kept_and_reported_not_applied(
     assert "ensure_metadata_profile" not in lidarr.names()
 
 
-def test_setup_profiles_a_differing_root_folder_is_reported_as_applying(
+def test_setup_profiles_a_differing_root_folder_is_kept_as_is(
     tmp_path: Path, sink: CapturingSink, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Unlike a metadata profile, an existing root folder whose monitor defaults differ from
-    "none"/"none" really is overwritten by `--apply` (`set_root_folder_defaults`), so its
-    `status: "differs"` carries `applies: True` and it is named in `todo` - the opposite of a
-    differing profile, which is kept as is. `status` alone cannot say which; `applies` can."""
+    """Fork: an existing root folder whose monitor defaults differ from "none"/"none" is the
+    owner's. It is reported as `differs` but never applied, and `--apply` leaves it alone."""
     source, lookup, lidarr = followed_world()  # root_folder_paths defaults to ["/music"], already there
-    lidarr.root_folder_defaults = ("all", "none")  # changed by hand since likearr set it up
+    lidarr.root_folder_defaults = ("all", "none")  # changed by hand
 
     with make_context(tmp_path, source=source, lookup=lookup, lidarr=lidarr, sink=sink) as ctx:
         code = setup_commands.setup_profiles_command(ctx, do_apply=False, as_json=True)
@@ -310,9 +308,12 @@ def test_setup_profiles_a_differing_root_folder_is_reported_as_applying(
     payload = json.loads(capsys.readouterr().out.strip())
     assert code == EXIT_OK
     assert payload["root_folder"]["status"] == "differs"
-    assert payload["root_folder"]["applies"] is True
-    assert any("root folder" in item for item in payload["todo"])
-    assert payload["needs_apply"] is True
+    assert payload["root_folder"]["applies"] is False
+    assert not any("root folder" in item for item in payload["todo"])
+
+    with make_context(tmp_path, source=source, lookup=lookup, lidarr=lidarr, sink=sink) as ctx:
+        setup_commands.setup_profiles_command(ctx, do_apply=True, as_json=True)
+    assert "set_root_folder_defaults" not in lidarr.names()
 
 
 def test_doctor_json_output(tmp_path: Path, sink: CapturingSink, capsys: pytest.CaptureFixture[str]) -> None:

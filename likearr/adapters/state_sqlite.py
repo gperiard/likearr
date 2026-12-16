@@ -16,6 +16,7 @@ from __future__ import annotations
 import dataclasses
 import enum
 import json
+import os
 import sqlite3
 import time
 from collections.abc import Iterator, Sequence
@@ -531,6 +532,10 @@ class SqliteState:
     def __init__(self, path: Path) -> None:
         self._path = path
         path.parent.mkdir(parents=True, exist_ok=True)
+        # Fork: the database maps the whole library, so a new one is created owner-only (the
+        # -wal and -shm files inherit its mode). An existing file keeps its mode.
+        if not path.exists():
+            os.close(os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600))
         # isolation_level=None puts the connection in autocommit mode so `transaction()` can
         # drive BEGIN/COMMIT/ROLLBACK explicitly instead of fighting sqlite3's implicit ones.
         self._conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)

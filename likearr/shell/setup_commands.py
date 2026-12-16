@@ -533,12 +533,13 @@ def _build_setup_profiles_plan(ctx: Context) -> SetupProfilesPlan:
         folder.get("defaultNewItemMonitorOption") or ""
     ) not in ("none", ""):
         root_folder["status"] = "differs"
-        root_folder["applies"] = True  # set_root_folder_defaults DOES overwrite these, unlike a profile
+        # Fork: an existing root folder is kept as is, like a differing profile; apply never
+        # rewrites its defaults, so it is reported but not in `todo`.
+        root_folder["applies"] = False
         root_folder["current"] = {
             "defaultMonitorOption": folder.get("defaultMonitorOption"),
             "defaultNewItemMonitorOption": folder.get("defaultNewItemMonitorOption"),
         }
-        todo.append(f"set root folder {root!r} defaults to monitor none / new items none")
     else:
         root_folder["status"] = "ok"
         root_folder["applies"] = False
@@ -631,8 +632,8 @@ def setup_profiles_command(ctx: Context, *, do_apply: bool = False, as_json: boo
             ctx.lidarr.add_root_folder(root)
             emit(f"ok    root folder {root!r} created")
         elif root:
-            ctx.lidarr.set_root_folder_defaults(root, "none", "none")
-            emit(f"ok    root folder {root!r} defaults set to none/none")
+            # Fork: an existing root folder is the owner's; its monitor defaults are never rewritten.
+            emit(f"skip  root folder {root!r} exists; its defaults are left as they are")
     except LidarrError as exc:
         emit(f"FAIL  {exc}")
         return EXIT_ERROR

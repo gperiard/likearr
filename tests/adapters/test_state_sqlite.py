@@ -1558,3 +1558,18 @@ def test_peeking_at_the_last_run_reads_it_without_creating_or_changing_anything(
 
     path.write_bytes(b"not a database")
     assert peek_last_run(path) is None
+
+
+def test_a_new_database_is_owner_only(tmp_path: Path) -> None:
+    """Fork: the state database maps the whole library, so a new one is created 0600."""
+    path = tmp_path / "state.sqlite"
+    state_sqlite.SqliteState(path).close()
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_an_existing_database_keeps_its_mode(tmp_path: Path) -> None:
+    path = tmp_path / "state.sqlite"
+    state_sqlite.SqliteState(path).close()
+    path.chmod(0o640)
+    state_sqlite.SqliteState(path).close()
+    assert path.stat().st_mode & 0o777 == 0o640
